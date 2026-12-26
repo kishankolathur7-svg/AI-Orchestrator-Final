@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fc"><title>AI Orchestrator — Engineering workspace</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="#home" aria-label="AI Orchestrator home"><img src="/mark.svg" alt=""><span>AI Orchestrator<span class="brand-sub">Engineering workspace</span></span></a>
+  <div class="workspace-switch"><div class="user-avatar" id="userInitial">V</div><div><strong id="userName">Venkey</strong><small>My workspace</small></div><span class="workspace-lock" title="Local workspace">⌂</span></div>
+  <nav id="navigation" aria-label="Workspace"></nav>
+  <div class="side-bottom"><div class="local-status"><span id="modelDot" class="status-dot"></span><div><strong id="modelLabel">Model not connected</strong><small>Local-first · hybrid capable</small></div></div><button class="nav-link" data-nav="settings" id="settingsNav"> <span id="settingsIcon"></span> Settings</button></div>
+</aside>
+<div class="main-shell">
+<header class="topbar"><div class="breadcrumbs"><button id="mobileMenu" class="icon-button mobile-only" aria-label="Open menu">☰</button><span class="crumb-root">Workspace</span><span class="crumb-sep">/</span><span id="pageTitle">Overview</span></div><div class="top-actions"><button class="command-trigger" data-action="command-palette" title="Search workspace (Ctrl+K)" aria-label="Search workspace"><span class="search-symbol" aria-hidden="true">⌕</span><span class="command-label">Find anything</span><kbd>Ctrl K</kbd></button><button class="subtle-button theme-trigger" data-action="appearance" aria-label="Change light theme" title="Change light theme"><span class="theme-glyph" aria-hidden="true">◉</span><span class="theme-label">Theme</span></button><button id="jobButton" class="subtle-button" data-nav="activity"><span id="activityIcon"></span><span id="jobLabel">Activity</span></button><button class="primary" data-action="new-task"><span id="plusIcon"></span> New task</button></div></header>
+<main id="main" tabindex="-1"><div class="loading">Opening your workspace…</div></main>
+<footer class="footer"><span><span class="tiny-dot"></span> Local workspace · Opt-in cloud inference</span><span>AI Orchestrator</span></footer>
+</div>
+</div>
+<dialog id="dialog"><div class="dialog-top"><div><h2 id="dialogTitle"></h2><p id="dialogSubtitle"></p></div><button class="icon-button" data-action="close" aria-label="Close dialog">✕</button></div><div id="dialogBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

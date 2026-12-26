@@ -1,0 +1,30 @@
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Application state, backups, and generated user files
+data/
+backups/
+*.db
+*.sqlite*
+*.log
+
+# Local runtimes and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+node_modules/
+dist/
+build/
+models/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
