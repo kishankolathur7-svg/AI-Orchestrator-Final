@@ -36,7 +36,26 @@ class Config:
         url=os.getenv("DATABASE_URL","")
         if not dev and not url:raise ValueError("DATABASE_URL is required in production.")
         if url and not url.startswith(("postgresql://","postgres://")):raise ValueError("Expected a PostgreSQL URL.")
-        if not dev and urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("sslmode")!=["verify-full"]:raise ValueError("Production database URL must use sslmode=verify-full and a trusted CA.")
+        if not dev:
+            # Neon copies commonly use sslmode=require. Strengthen those standard
+            # URLs to verify-full, with a trusted cross-platform root CA bundle.
+            # Never log the URL or downgrade explicitly configured verification.
+            parsed_db=urllib.parse.urlsplit(url)
+            options=urllib.parse.parse_qs(parsed_db.query,keep_blank_values=True)
+            host=parsed_db.hostname or ""
+            mode=options.get("sslmode",[])
+            if (host.endswith(".neon.tech") and "," not in host and
+                not {"host","hostaddr","service"}.intersection(options) and
+                mode in ([],["require"],["verify-full"])):
+                import certifi
+                pairs=urllib.parse.parse_qsl(parsed_db.query,keep_blank_values=True)
+                pairs=[(k,v) for k,v in pairs if k!="sslmode"]
+                pairs.append(("sslmode","verify-full"))
+                if "sslrootcert" not in options:
+                    pairs.append(("sslrootcert",os.getenv("PGSSLROOTCERT") or certifi.where()))
+                url=urllib.parse.urlunsplit(parsed_db._replace(query=urllib.parse.urlencode(pairs)))
+                mode=["verify-full"]
+            if mode!=["verify-full"]:raise ValueError("Production database URL must use sslmode=verify-full and a trusted CA.")
         key=os.getenv("NEXUS_ENCRYPTION_KEY","")
         if not key:raise ValueError("NEXUS_ENCRYPTION_KEY is required.")
         return cls(pathlib.Path(os.getenv("NEXUS_DATA_DIR","./hosted-data")).resolve(),url,key,origin,dev,HostedOpenVINOConfig.from_env(),RemoteGPUConfig.from_env())

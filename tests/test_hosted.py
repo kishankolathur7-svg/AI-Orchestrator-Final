@@ -1,4 +1,5 @@
-import io,json,os,pathlib,tempfile,unittest,zipfile
+import io,json,os,pathlib,tempfile,unittest,zipfile,urllib.parse
+from unittest.mock import patch
 from nexus.providers import Provider, Usage, ProviderError, daily_budget, combined_budget
 from nexus.store import Store
 from nexus.postgres import translate
@@ -26,6 +27,35 @@ class DatabaseContracts(unittest.TestCase):
             for _ in range(65):u.reserve(p,"test","",0)
             self.assertEqual(65,u.counts()["groq"])
             with self.assertRaises(ProviderError):u.reserve(p,"test","",65)
+
+@unittest.skipUnless(HOSTED,"Install hosted requirements")
+class HostedConfigurationTests(unittest.TestCase):
+    def config(self,url):
+        with patch.dict(os.environ,{"NEXUS_PUBLIC_ORIGIN":"https://demo.example.com",
+             "NEXUS_DEV_MODE":"false","DATABASE_URL":url,"NEXUS_ENCRYPTION_KEY":Fernet.generate_key().decode()},clear=True):
+            return Config.from_env()
+    def test_neon_default_connection_is_upgraded_to_verified_tls(self):
+        import certifi
+        for suffix in ("?sslmode=require&channel_binding=require","?channel_binding=require"):
+            url="postgresql://fixture:p%40ss@ep-example.ap-southeast-1.aws.neon.tech/demo"+suffix
+            cfg=self.config(url)
+            parsed=urllib.parse.urlsplit(cfg.url)
+            q=urllib.parse.parse_qs(parsed.query)
+            self.assertEqual(parsed.netloc,urllib.parse.urlsplit(url).netloc)
+            self.assertEqual(parsed.path,"/demo")
+            self.assertEqual(q["sslmode"],["verify-full"])
+            self.assertEqual(q["sslrootcert"],[certifi.where()])
+            self.assertEqual(q["channel_binding"],["require"])
+    def test_neon_preserves_explicit_certificate_configuration(self):
+        cfg=self.config("postgresql://fixture:fixture@ep-example.neon.tech/demo?sslmode=verify-full&sslrootcert=%2Fetc%2Fca.crt")
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(cfg.url).query)["sslrootcert"],["/etc/ca.crt"])
+    def test_unsafe_or_ambiguous_configuration_remains_rejected(self):
+        for host,query in (("db.example.com","sslmode=require"),("ep-example.neon.tech.evil.example","sslmode=require"),
+                           ("ep-example.neon.tech","sslmode=disable"),("ep-example.neon.tech","sslmode=require&sslmode=verify-full"),
+                           ("ep-example.neon.tech","sslmode=require&host=db.example.com")):
+            with self.subTest(host=host,query=query):
+                with self.assertRaisesRegex(ValueError,"verify-full"):
+                    self.config("postgresql://fixture:fixture@"+host+"/demo?"+query)
 
 @unittest.skipUnless(HOSTED,"Install hosted requirements")
 class HostedTests(unittest.TestCase):
