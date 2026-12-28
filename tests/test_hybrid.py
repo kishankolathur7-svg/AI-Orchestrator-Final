@@ -143,6 +143,20 @@ class HybridTests(unittest.TestCase):
         self.assertEqual(len(self.net.calls),2)
         self.assertGreaterEqual(self.net.timeouts[1],self.net.timeouts[0])
         self.assertEqual(g.usage.counts(),{"groq":2})
+    def test_retry_rechecks_cooldown_after_early_wakeup(self):
+        g=self.gateway([TimeoutError(),response("recovered")])
+        clock=[100.0];sleeps=[]
+        def early_wake(seconds):
+            sleeps.append(seconds)
+            # Simulate Windows waking before the monotonic cooldown expires.
+            clock[0]+=max(0,seconds-.05) if len(sleeps)==1 else seconds
+        with patch("nexus.models.time.monotonic",side_effect=lambda:clock[0]), \
+             patch("nexus.models.time.sleep",side_effect=early_wake), \
+             patch("nexus.models.random.uniform",return_value=0.0):
+            self.assertEqual(g.generate(self.cfg(role="backend",provider_order="groq"),self.msg),"recovered")
+        self.assertGreaterEqual(len(sleeps),2)
+        self.assertEqual(len(self.net.calls),2)
+        self.assertEqual(g.usage.counts(),{"groq":2})
     def test_retry_does_not_bypass_budget(self):
         self.db.update_settings({"cloud_daily_limit":1})
         g=self.gateway([TimeoutError(),response()])
