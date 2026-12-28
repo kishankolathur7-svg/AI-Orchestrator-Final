@@ -73,6 +73,15 @@ class HostedTests(unittest.TestCase):
         self.token=self.client.get("/api/account").json()["token"]
     def post(self,path,data,token=True):
         return self.client.post(path,json=data,headers={"Origin":self.origin,**({"X-Nexus-Token":self.token} if token else {})})
+    def test_latest_login_interface_is_served(self):
+        page=self.client.get("/login")
+        self.assertEqual(page.status_code,200)
+        self.assertIn('Welcome back.',page.text)
+        self.assertIn('id="passwordToggle"',page.text)
+        self.assertIn('class="login-layout"',page.text)
+        script=self.client.get("/hosted.js")
+        self.assertEqual(script.status_code,200)
+        self.assertIn('aria-pressed',script.text)
     def test_auth_csrf_and_isolation(self):
         self.assertEqual(self.client.get("/api/state").status_code,401)
         self.assertEqual(self.client.post("/auth/login",json={}).status_code,403)

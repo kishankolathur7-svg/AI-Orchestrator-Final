@@ -9,9 +9,33 @@ async function request(path,body){
   if(!response.ok)throw Error(data.error||"Request failed");
   return data;
 }
+if($("passwordToggle")){
+  const toggle=$("passwordToggle"),password=$("loginPassword");
+  toggle.addEventListener("click",()=>{
+    const show=password.type==="password";
+    password.type=show?"text":"password";
+    toggle.textContent=show?"Hide":"Show";
+    toggle.setAttribute("aria-pressed",String(show));
+    toggle.setAttribute("aria-label",show?"Hide password":"Show password");
+  });
+}
 if($("login"))$("login").addEventListener("submit",async e=>{
-  e.preventDefault(); const f=e.currentTarget;const b=f.querySelector("button");b.disabled=true;
-  try{await request("/auth/login",Object.fromEntries(new FormData(f)));location.assign("/")}catch(err){msg(err.message,true)}finally{b.disabled=false}
+  e.preventDefault();
+  const f=e.currentTarget,b=f.querySelector('button[type="submit"]'),label=$("signInLabel");
+  if(b.disabled)return;
+  b.disabled=true;
+  b.setAttribute("aria-busy","true");
+  if(label)label.textContent="Signing in…";
+  msg("");
+  try{
+    await request("/auth/login",Object.fromEntries(new FormData(f)));
+    location.assign("/");
+  }catch(err){
+    msg(err instanceof SyntaxError||err instanceof TypeError?"Unable to connect. Check that AI Orchestrator is running and try again.":err.message,true);
+    b.disabled=false;
+    b.removeAttribute("aria-busy");
+    if(label)label.textContent="Sign in";
+  }
 });
 async function load(){
   const data=await request("/api/account");csrf=data.token;$("accountName").textContent="Signed in as "+data.name;

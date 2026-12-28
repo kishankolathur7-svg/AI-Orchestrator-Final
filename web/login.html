@@ -1,1 +1,322 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Orchestrator — Sign in</title><link rel="stylesheet" href="/hosted.css"><script src="/hosted.js" defer></script></head><body><main><img src="/mark.svg" width="48" height="48" alt=""><h1>AI Orchestrator</h1><p>Sign in to your engineering workspace.</p><section><form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="64"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label><button>Sign in</button><p id="message" role="alert"></p></form><small>Accounts are created by the workspace administrator.</small></section></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f9f6">
+  <title>AI Orchestrator — Sign in</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/hosted.css">
+  <script src="/hosted.js" defer></script>
+  <style>
+    .login-page {
+      --ink: #183b33;
+      --muted: #586f66;
+      --line: #dbe6df;
+      --green: #d8efe2;
+      color: var(--ink);
+      background: #f8faf8;
+      min-height: 100vh;
+      min-height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+    }
+    .login-page .login-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      width: 100%;
+      max-width: 1520px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 18px;
+      gap: 18px;
+    }
+    .login-page .login-side {
+      display: flex;
+      flex-direction: column;
+      padding: clamp(16px, 3.6vw, 54px);
+      min-width: 0;
+    }
+    .login-page .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 19px;
+      font-weight: 750;
+      letter-spacing: -.035em;
+      color: var(--ink);
+    }
+    .login-page .brand img {
+      display: block;
+      width: 42px;
+      height: 42px;
+      padding: 4px;
+      border-radius: 14px;
+      background: #e3f1e9;
+    }
+    .login-page .form-area {
+      width: 100%;
+      max-width: 400px;
+      margin: auto;
+      padding: 40px 0 76px;
+    }
+    .login-page h1 {
+      font-size: clamp(32px, 3.45vw, 49px);
+      line-height: 1.12;
+      letter-spacing: -.052em;
+      margin: 0 0 14px;
+      font-weight: 720;
+    }
+    .login-page p {
+      color: var(--muted);
+      margin: 0;
+    }
+    .login-page .intro {
+      font-size: 15px;
+      line-height: 1.65;
+      margin: 0 0 34px;
+    }
+    .login-page label {
+      font-size: 13px;
+      font-weight: 640;
+      color: #2c493e;
+      margin: 0 0 9px;
+      letter-spacing: .005em;
+    }
+    .login-page .field { margin-bottom: 21px; }
+    .login-page input:not([type=checkbox]) {
+      background: #fff;
+      border: 1px solid #ceded5;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 0;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 54px;
+      box-shadow: 0 2px 4px #183b3305;
+      transition: box-shadow .18s, border-color .18s;
+    }
+    .login-page input::placeholder { color: #73877d; opacity: 1; }
+    .login-page input:hover { border-color: #9db9aa; }
+    .login-page input:focus {
+      outline: none;
+      border-color: #599e7e;
+      box-shadow: 0 0 0 4px #dcefe4;
+    }
+    .login-page .password-wrap { position: relative; }
+    .login-page .password-wrap input { padding-right: 83px; }
+    .login-page .password-toggle {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      min-width: 61px;
+      min-height: 39px;
+      padding: 8px 11px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: #386553;
+      font-weight: 650;
+    }
+    .login-page .password-toggle:hover {
+      background: #edf5ee;
+      border-color: #dce9df;
+    }
+    .login-page .submit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 55px;
+      padding: 14px 20px;
+      border: 1px solid #b5d9c7;
+      border-radius: 12px;
+      background: #d1ebdc;
+      color: #164931;
+      font-size: 15px;
+      box-shadow: 0 4px 9px #285b4010;
+      transition: transform .15s, background .15s, box-shadow .15s;
+    }
+    .login-page .submit:not(:disabled):hover { background: #bde3cb; box-shadow: 0 6px 15px #285b4017; transform: translateY(-1px); }
+    .login-page .submit:not(:disabled):active { transform: translateY(0); }
+    .login-page button:focus-visible { outline: 2px solid #347656; outline-offset: 3px; }
+    .login-page .submit:disabled { opacity: .72; cursor: progress; }
+    .login-page .submit .submit-arrow { font-size: 19px; line-height: 1; font-weight: 400; }
+    .login-page .submit[aria-busy=true] .submit-arrow {
+      width: 16px; height: 16px; border: 2px solid #50886950;
+      border-top-color: #347656; border-radius: 50%;
+      font-size: 0; animation: login-spin .8s linear infinite;
+    }
+    @keyframes login-spin { to { transform: rotate(360deg); } }
+    .login-page #message:empty { display: none; }
+    .login-page #message {
+      min-height: 0; padding: 12px 14px; margin: 0 0 16px;
+      background: #fdf0ee; border: 1px solid #edcbc5;
+      border-radius: 10px; color: #92392d; font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .login-page .access-note {
+      border-top: 1px solid var(--line);
+      margin-top: 28px;
+      padding-top: 20px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .login-page .access-note strong { color: #37574a; font-weight: 650; }
+    .login-page .workspace-visual {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid #d8e8de;
+      border-radius: 30px;
+      background-color: #edf6ef;
+      background-image:
+        radial-gradient(ellipse at 90% 5%, #d9eee0 0, transparent 60%),
+        linear-gradient(145deg, #edf7f0 10%, #f3f8ed 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 36px;
+      padding: clamp(28px, 4.3vw, 70px);
+    }
+    .login-page .visual-intro { max-width: 510px; margin: 0 auto; width: 100%; }
+    .login-page .visual-intro h2 {
+      font-size: clamp(26px, 3vw, 44px);
+      line-height: 1.13;
+      font-weight: 690;
+      letter-spacing: -.046em;
+      margin: 0 0 15px;
+    }
+    .login-page .visual-intro p { font-size: 15px; max-width: 370px; line-height: 1.65; }
+    .login-page .workflow {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      max-width: 510px;
+      margin: 0 auto;
+      padding: 30px 25px;
+      border: 1px solid #cfe2d5;
+      border-radius: 22px;
+      background: #f9fcf9d9;
+      box-shadow: 0 18px 48px #39664c11, inset 0 1px 0 white;
+    }
+    .login-page .workflow::before {
+      content: "";
+      position: absolute; inset: 0; z-index: -1;
+      border-radius: inherit;
+      background-image: radial-gradient(#bbd6c873 1px, transparent 1px);
+      background-size: 16px 16px;
+      mask-image: linear-gradient(180deg, transparent, black 25%, black 75%, transparent);
+    }
+    .login-page .workflow-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px; font-weight: 680; letter-spacing: .01em; margin-bottom: 25px;
+    }
+    .login-page .dots { display: flex; gap: 4px; }
+    .login-page .dots i { width: 6px; height: 6px; background: #bdd4c6; border-radius: 50%; }
+    .login-page .coordinator {
+      max-width: 194px; margin: 0 auto; padding: 15px; text-align: center;
+      background: #fff; border: 1px solid #c2dacb; border-radius: 16px;
+      box-shadow: 0 8px 22px #39684c0d;
+    }
+    .login-page .coordinator img {
+      display: block; width: 39px; height: 39px; margin: 0 auto 7px;
+      border: 1px solid #d9e9de; border-radius: 11px; padding: 5px;
+      background: #e8f4ea;
+    }
+    .login-page .coordinator strong { display: block; font-size: 13px; }
+    .login-page .coordinator span { display: block; color: #60756b; font-size: 11px; margin-top: 2px; }
+    .login-page .connector { height: 39px; position: relative; }
+    .login-page .connector::before { content:""; position:absolute; top:0; bottom:0; left:50%; width: 1px; background: #a8c8b5; }
+    .login-page .connector::after { content:""; position:absolute; top:50%; bottom:0; left:16.666%; right:16.666%; border: 1px solid #a8c8b5; border-bottom: 0; border-radius: 9px 9px 0 0; }
+    .login-page .agents { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+    .login-page .agent {
+      min-width: 0; text-align: center; padding: 14px 5px;
+      border: 1px solid #d5e5da; border-radius: 13px; background: #fff;
+      box-shadow: 0 5px 16px #3f6a4f09;
+    }
+    .login-page .agent-symbol {
+      display: grid; place-items: center; width: 36px; height: 36px;
+      margin: 0 auto 10px; border-radius: 11px; color: #416f56;
+      background: #e4f2e7; font-size: 19px; font-weight: 680;
+    }
+    .login-page .agent:nth-child(2) .agent-symbol { background: #e5eef6; color: #426482; }
+    .login-page .agent:nth-child(3) .agent-symbol { background: #f5edda; color: #8b6b32; }
+    .login-page .agent strong { display: block; font-size: 13px; font-weight: 680; }
+    .login-page .agent span:last-child { display: block; color: #60756b; font-size: 11px; margin-top: 4px; }
+    @media (max-width: 1000px) {
+      .login-page .login-layout { gap: 12px; padding: 12px; }
+      .login-page .login-side { padding: 24px; }
+      .login-page .workspace-visual { padding: 28px; }
+      .login-page .workflow { padding: 22px 14px; }
+      .login-page .agent span:last-child { display: none; }
+    }
+    @media (max-width: 760px) {
+      .login-page .login-layout { grid-template-columns: minmax(0,1fr); padding: 0; }
+      .login-page .login-side { min-height: 100vh; min-height: 100dvh; padding: 26px clamp(22px,6vw,48px); }
+      .login-page .workspace-visual { display: none; }
+      .login-page .form-area { padding: 46px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .login-page *, .login-page *::before, .login-page *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body class="login-page">
+  <main class="login-layout">
+    <div class="login-side">
+      <div class="brand">
+        <img src="/mark.svg" width="42" height="42" alt="">
+        <span>AI Orchestrator</span>
+      </div>
+      <div class="form-area">
+        <h1>Welcome back.</h1>
+        <p class="intro">Sign in to your engineering workspace.</p>
+        <form id="login" action="/auth/login" method="post">
+          <div class="field">
+            <label for="loginUsername">Username</label>
+            <input id="loginUsername" name="username" autocomplete="username" required maxlength="64" placeholder="Enter your username" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="password-wrap">
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your password">
+              <button type="button" class="password-toggle" id="passwordToggle" aria-controls="loginPassword" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <p id="message" role="alert" aria-live="assertive" aria-atomic="true"></p>
+          <button type="submit" class="submit"><span id="signInLabel">Sign in</span><span class="submit-arrow" aria-hidden="true">→</span></button>
+          <noscript><p>JavaScript is required to sign in to this workspace.</p></noscript>
+        </form>
+        <div class="access-note">
+          <p><strong>Need an account?</strong> Contact your workspace administrator for access.</p>
+        </div>
+      </div>
+    </div>
+    <aside class="workspace-visual">
+      <div class="visual-intro">
+        <h2>Your AI engineering team, in one workspace.</h2>
+        <p>Plan projects, generate code, review changes and test with coordinated agents.</p>
+      </div>
+      <div class="workflow" role="img" aria-label="Illustration: the AI Orchestrator coordinates planning, development and review, which can work together on a project.">
+        <div aria-hidden="true">
+          <div class="workflow-title"><span>Agent coordination</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="coordinator">
+            <img src="/mark.svg" width="39" height="39" alt="">
+            <strong>Orchestrator</strong><span>Project context</span>
+          </div>
+          <div class="connector"></div>
+          <div class="agents">
+            <div class="agent"><span class="agent-symbol">≡</span><strong>Plan</strong><span>Requirements</span></div>
+            <div class="agent"><span class="agent-symbol">&lt;/&gt;</span><strong>Build</strong><span>Implementation</span></div>
+            <div class="agent"><span class="agent-symbol">✓</span><strong>Review</strong><span>Quality checks</span></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>
