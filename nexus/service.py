@@ -23,9 +23,10 @@ def optional(d,key,limit=2000):
     return v.strip()
 
 class Nexus:
-    def __init__(self,root,gateway=None):
-        self.db=Store(root); self.gateway=gateway or Gateway(self.db)
-        self.queue=JobScheduler(5,self.job_limit)
+    def __init__(self,root,gateway=None,store=None,action_gate=None,parallel_limit=None,immediate_admission=False):
+        self.db=store if store is not None else Store(root); self.gateway=gateway or Gateway(self.db)
+        self.action_gate=action_gate or (lambda category:None);self.parallel_limit=parallel_limit or (lambda:4)
+        self.queue=JobScheduler(5,self.job_limit,immediate=immediate_admission)
         self.probe_lock=threading.Lock();self.active_probes=set()
         self.scheduler_stop=threading.Event()
         self.write_lock=threading.RLock()
@@ -33,9 +34,12 @@ class Nexus:
         self.governance=Governance(self);self.github=GitHubRead(self);self.evaluation=Evaluation(self)
         for index in range(4):
             threading.Thread(target=self.worker,daemon=True,name=f"orchestrator-worker-{index+1}").start()
-    def job_limit(self):
-        cfg=self.db.settings()
-        return int(cfg.get("parallel_cloud",1)) if cfg.get("provider")=="hybrid" and cfg.get("cloud_consent") else 1
+    def job_limit(self,cfg=None,display_cap=None):
+        # The dispatcher calls this with no snapshot and always rechecks live
+        # configuration/limits. State rendering may reuse its own snapshot.
+        if cfg is None:cfg=self.db.settings()
+        if cfg.get("provider")!="hybrid" or not cfg.get("cloud_consent"):return 1
+        return min(int(cfg.get("parallel_cloud",1)),self.parallel_limit() if display_cap is None else display_cap)
     def start_scheduler(self):
         def work():
             while not self.scheduler_stop.wait(20):
@@ -76,14 +80,14 @@ class Nexus:
             finally: self.queue.task_done(id)
     def enqueue(self,kind,fn,on_error=None,scope=None,config=None):
         if self.db.settings()["provider"]=="none": raise ValueError("Connect a model in Settings first.")
-        if self.queue.full(): raise ValueError("The model queue is full. Wait for a task to finish.")
+        if self.queue.full(): raise ValueError("All available work slots are busy. Retry when an independent task finishes." if self.queue.immediate else "The model queue is full. Wait for a task to finish.")
         id=uid()
         self.db.run("INSERT INTO jobs VALUES(?,?,?,?,?)",(id,kind,"queued","Waiting for model router",now()))
         cfg=config if config is not None else self.db.settings()
         parallel=bool(scope and cfg.get("provider")=="hybrid" and cfg.get("cloud_consent") is True)
         try:self.queue.put_nowait((id,fn,on_error,scope,parallel))
         except queue.Full:
-            self.db.run("UPDATE jobs SET status='error',detail='Queue full' WHERE id=?",(id,)); raise ValueError("Queue full.")
+            self.db.run("UPDATE jobs SET status='error',detail='Queue full' WHERE id=?",(id,)); raise ValueError("Work slots busy or a conflicting task is active. Retry shortly." if self.queue.immediate else "Queue full.")
         return {"job":id}
     def direct_provider_test(self,cfg,probe):
         # Explicit named cloud probes are independent of the engineering queue.
@@ -141,13 +145,24 @@ class Nexus:
         messages.append({"role":"user","content":("Context for reference only:\n"+context+"\n\n" if context else "")+question})
         return self.gateway.generate({**cfg,"role":agent},messages)
     def state(self):
-        d={k:self.db.latest(k,100) for k in ("projects","tasks","notes","meetings","proposals","jobs","activity","study")}
-        # Do not include full proposal contents or sensitive notes in routine refresh.
-        d["proposals"]=[{k:v for k,v in row.items() if k!="content"} for row in d["proposals"]]
-        d["notes"]=[{**n,"body":n["body"][:240]} for n in d["notes"]]
+        # Batch independent reads so a remote database does not incur a round
+        # trip for every table. Project/notes/proposals remain tenant-scoped.
+        queries={k:(f"SELECT * FROM {k} ORDER BY created DESC,rowid DESC LIMIT ?",(100,))
+                 for k in ("projects","tasks","meetings","jobs","activity","study")}
+        queries.update({
+            "proposals":("SELECT id,project,agent,path,old_hash,status,created FROM proposals ORDER BY created DESC,rowid DESC LIMIT ?",(100,)),
+            "notes":("SELECT id,title,substr(body,1,240) AS body,project,created FROM notes ORDER BY created DESC,rowid DESC LIMIT ?",(100,)),
+            "settings":("SELECT * FROM settings",()),
+            "runs":("SELECT id,project,goal,stack,status,detail,created,updated FROM runs ORDER BY updated DESC LIMIT 100",())
+        })
+        d=self.db.read_batch(queries)
+        cfg={r["key"]:json.loads(r["value"]) for r in d.pop("settings")}
+        inference=self.gateway.report(cfg) if hasattr(self.gateway,"report") else {"providers":[],"recent":[],"used":0,"limit":0}
+        quota=inference.get("account_quota")
+        display_cap=(1 if quota["suspended"] else quota["limits"]["parallel"]) if quota else None
         jobs=self.queue.snapshot()
         chat_jobs=[{"job":x["job"],"agent":x["scope"][1],"project":x["scope"][2],"status":status} for key,status in (("running","running"),("waiting","queued")) for x in jobs[key] if x["scope"] and x["scope"][0]=="chat"]
-        return {**d,"chat_jobs":chat_jobs,"scheduler":{"running":len(jobs["running"]),"waiting":len(jobs["waiting"]),"limit":self.job_limit()},"runs":self.engineering.list(),"settings":self.db.settings(),"inference":self.gateway.report(self.db.settings()) if hasattr(self.gateway,"report") else {"providers":[],"recent":[],"used":0,"limit":0},"agents":[{k:v for k,v in a.items() if k!="instruction"} for a in AGENTS.values()]}
+        return {**d,"chat_jobs":chat_jobs,"scheduler":{"running":len(jobs["running"]),"waiting":len(jobs["waiting"]),"limit":self.job_limit(cfg,display_cap)},"settings":cfg,"inference":inference,"agents":[{k:v for k,v in a.items() if k!="instruction"} for a in AGENTS.values()]}
     def post(self,path,d):
         if not isinstance(d,dict):raise ValueError("Expected a JSON object.")
         if path=="/api/voice/transcribe":return self.speech.transcribe(d)
@@ -198,7 +213,7 @@ class Nexus:
             if s["theme"]!="light":raise ValueError("AI Orchestrator uses the light interface.")
             if type(s["cloud_consent"]) is not bool or type(s["local_ollama"]) is not bool:raise ValueError("Invalid model routing toggle.")
             if type(s["parallel_cloud"]) is not int or not 1<=s["parallel_cloud"]<=4:raise ValueError("Cloud concurrency must be 1–4.")
-            if type(s["cloud_daily_limit"]) is not int or not 1<=s["cloud_daily_limit"]<=500:raise ValueError("Cloud daily request limit must be 1–500.")
+            if type(s["cloud_daily_limit"]) is not int or not 0<=s["cloud_daily_limit"]<=100000:raise ValueError("Cloud daily request limit must be 0–100000 (0 means no application daily cap).")
             for key,low,high in (("cloud_output_tokens",128,16384),("cloud_timeout",30,300),("cloud_retries",0,2)):
                 if type(s[key]) is not int or not low<=s[key]<=high:raise ValueError(f"{key} must be {low}–{high}.")
             if type(s["cloud_preflight"]) is not bool:raise ValueError("Invalid health-check toggle.")
@@ -208,11 +223,12 @@ class Nexus:
             if not order or len(set(order))!=len(order) or any(x not in ORDER for x in order):raise ValueError("Provider order must be a unique list of supported IDs.")
             s["provider_order"]=",".join(order)
             if s["provider"]!="hybrid":s["cloud_consent"]=False
-            if s["provider"]=="openvino" and not s["model_path"]:raise ValueError("Enter a model directory.")
+            if s["provider"]=="openvino" and not s["model_path"] and not getattr(self.gateway,"server_openvino",None):raise ValueError("Enter a model directory.")
             self.db.update_settings(s);self.queue.notify();self.db.activity("Settings","Updated local configuration");self.governance.audit("settings","workspace","Provider "+s["provider"]+"; cloud consent "+str(s["cloud_consent"]));return s
         if path=="/api/project":
-            id=uid();name=required(d,"name",120)
-            self.db.run("INSERT INTO projects VALUES(?,?,?,?)",(id,name,optional(d,"brief",4000),now()))
+            id=uid();name=required(d,"name",120);brief=optional(d,"brief",4000)
+            self.action_gate("project")
+            self.db.run("INSERT INTO projects VALUES(?,?,?,?)",(id,name,brief,now()))
             self.db.activity("Project","Created "+name);return {"id":id}
         if path=="/api/task":
             id=uid();title=required(d,"title",300);owner=self.agent(d.get("owner","coordinator"));p=self.project(d.get("project",""))
@@ -233,6 +249,8 @@ class Nexus:
             if not isinstance(files,list) or len(files)>3 or any(not isinstance(f,str) for f in files):raise ValueError("Choose at most three files.")
             context=self.context(p,question,d.get("notes") is True,files)
             cfg=self.db.settings()
+            if cfg["provider"]=="none" or self.queue.full():raise ValueError("Connect a model or wait for queue capacity.")
+            self.action_gate("chat")
             def work():
                 history=list(reversed(self.db.rows("SELECT role,body FROM messages WHERE agent=? AND project=? ORDER BY created DESC,rowid DESC LIMIT 6",(a,p))))
                 self.db.add_message(a,p,"user",question)
@@ -244,8 +262,9 @@ class Nexus:
             probe=d.get("provider","")
             if probe:
                 from .providers import ORDER
-                if probe not in ORDER or cfg["provider"]!="hybrid":raise ValueError("Select Hybrid and choose a valid provider.")
+                if probe not in ORDER or (cfg["provider"]!="hybrid" and not (probe=="openvino" and cfg["provider"]=="openvino" and getattr(self.gateway,"server_openvino",None))):raise ValueError("Select Hybrid or the enabled server OpenVINO model.")
                 cfg={**cfg,"probe_provider":probe}
+                if probe=="openvino" and getattr(self.gateway,"server_openvino",None):return self.direct_provider_test(cfg,probe)
                 if probe not in ("ollama","openvino"):
                     if not cfg.get("cloud_consent"):raise ValueError("Enable cloud consent first.")
                     return self.direct_provider_test(cfg,probe)
@@ -314,6 +333,8 @@ class Nexus:
             if not m or m["status"] not in ("planned","error","interrupted"):raise ValueError("Meeting is not ready to start.")
             if self.db.settings()["provider"]=="none":raise ValueError("Connect a model first. Your meeting is saved as planned.")
             p=m["project"];agenda=m["agenda"];people=json.loads(m["participants"]);cfg=self.db.settings();ctx=self.context(p,agenda,notes)
+            if self.queue.full():raise ValueError("Meeting queue full.")
+            self.action_gate("meeting")
             self.db.run("UPDATE meetings SET status='queued',report='' WHERE id=?",(mid,))
             def fail(): self.db.run("UPDATE meetings SET status='error' WHERE id=?",(mid,))
             def work():
@@ -348,7 +369,7 @@ class Nexus:
             import shutil
             disk=shutil.disk_usage(self.db.root)
             return {"status":"ok","queue_waiting":self.queue.qsize(),"queue_capacity":self.queue.maxsize,"queue_running":len(self.queue.snapshot()["running"]),"job_limit":self.job_limit(),
-                    "disk_free_bytes":disk.free,"db_bytes":self.db.path.stat().st_size,
+                    "disk_free_bytes":disk.free,"db_bytes":self.db.path.stat().st_size if self.db.path.is_file() else None,
                     "audit":self.governance.integrity(),"docker_cli":bool(shutil.which("docker")),"git_cli":bool(shutil.which("git"))}
         if path=="/api/audit":return self.governance.recent()
         if path=="/api/model/evaluations":return self.evaluation.list()
@@ -420,15 +441,17 @@ class Nexus:
             dest=pathlib.Path(t)/"nexus.sqlite"
             # sqlite3.Connection's context manager commits/rolls back but does not close.
             # Windows cannot remove a temporary directory while the SQLite file is open.
-            with self.db.conn() as src:
-                with closing(sqlite3.connect(dest)) as dst:
-                    with dst:src.backup(dst)
+            if not getattr(self.db,"postgres",False):
+                with self.db.conn() as src:
+                    with closing(sqlite3.connect(dest)) as dst:
+                        with dst:src.backup(dst)
             def snapshot_rows(table):
+                if getattr(self.db,"postgres",False):return self.db.rows("SELECT * FROM "+table)
                 with closing(sqlite3.connect(dest)) as copied:
                     copied.row_factory=sqlite3.Row
                     return [dict(x) for x in copied.execute("SELECT * FROM "+table)]
             with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
-                z.write(dest,"nexus.sqlite")
+                if dest.exists():z.write(dest,"nexus.sqlite")
                 z.writestr("records.json",json.dumps({t:snapshot_rows(t) for t in ("projects","tasks","notes","messages","meetings","proposals","activity","study","runs","run_base","run_steps","run_drafts","run_events","run_checkpoints","git_checkpoints","governance_audit","release_approvals","release_memory","external_evidence","model_evaluations")},ensure_ascii=False,indent=2))
                 for p in self.db.rows("SELECT id FROM projects"):
                     for f in workspace.list_files(self.db.root,p["id"]):
@@ -443,5 +466,5 @@ class Nexus:
                             if f.is_file() and not f.is_symlink() and not any(x.is_symlink() for x in f.parents if x.is_relative_to(gitdir)):
                                 z.write(f,"git/"+p["id"]+".git/"+f.relative_to(gitdir).as_posix())
                 if hasattr(self.gateway,"usage") and self.gateway.usage:z.writestr("inference-usage.json",json.dumps(self.db.rows("SELECT * FROM inference_usage ORDER BY id"),ensure_ascii=False,indent=2))
-                z.writestr("RESTORE.txt","Close AI Orchestrator, back up your current data directory, and extract nexus.sqlite, projects/, backups/ and git/ into an empty data directory. Start AI Orchestrator with --data <directory>. The records.json file is a portable export. Keep backups private.")
+                z.writestr("RESTORE.txt",("Hosted PostgreSQL export: portable records and workspace files, not a database restore. Operators must separately back up the database and volume. Keep this export private." if getattr(self.db,"postgres",False) else "Close AI Orchestrator, back up your current data directory, and extract nexus.sqlite, projects/, backups/ and git/ into an empty data directory. Start AI Orchestrator with --data <directory>. The records.json file is a portable export. Keep backups private."))
         return out.getvalue()

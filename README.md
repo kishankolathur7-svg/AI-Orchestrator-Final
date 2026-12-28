@@ -1,6 +1,8 @@
-# AI Orchestrator (Nexus AI) — Autonomous Engineering Platform
+# AI Orchestrator — consolidated application
 
-**Consolidated source release:** includes all four saved updates through the Windows backup fix. Start with [QUICKSTART.md](QUICKSTART.md), or use [GITHUB-SETUP.md](GITHUB-SETUP.md) to push the full project into a clean clone. The historical update instructions are retained for reference, but need not be installed separately.
+**Start:** [START-HERE.md](START-HERE.md). **Hosted deployment, administrator controls and Neon:** [DEPLOYMENT.md](DEPLOYMENT.md). The local engineering-workspace documentation below is preserved for personal mode. Historical patch install files are not required for this full ZIP.
+
+# Nexus AI — Autonomous Engineering Platform
 
 A local-first personal and project engineering workspace for Venkey. This is an upgraded **working source application**, not a trained language model, a commercial cloud service, or a guarantee of error-free autonomous engineering. Fourteen logical agents share local or explicitly enabled cloud inference. The advanced Engineering Studio coordinates work rather than merely chatting.
 

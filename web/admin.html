@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3f9f6"><title>AI Orchestrator — Administration</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
+<body><div class="admin-shell">
+<aside class="admin-sidebar"><a class="brand" href="/"><img src="/mark.svg" alt=""><span>AI Orchestrator<small>Administration</small></span></a>
+<nav aria-label="Administration"><a href="#overview">Overview</a><a href="#users">Users &amp; limits</a><a href="#shared">Shared providers</a><a href="#usage">Inference usage</a><a href="#audit">Audit log</a></nav>
+<div class="side-actions"><a href="/">Engineering workspace</a><a href="/account">My account</a><button id="logout" class="quiet">Sign out</button></div></aside>
+<main class="admin-main"><header class="admin-top"><div><p class="breadcrumb">Workspace / Administration</p><h1>Platform control</h1><p class="muted">Manage your engineering workforce, access and AI capacity.</p></div><button id="refresh">Refresh</button></header>
+<p id="message" role="status" aria-live="polite"></p>
+<section id="overview"><div class="section-head"><h2>Today at a glance</h2><span id="today" class="muted"></span></div><div id="metrics" class="metric-grid" aria-live="polite"><p class="muted">Loading platform status…</p></div></section>
+<section id="users" class="panel"><div class="section-head"><div><h2>Users &amp; limits</h2><p class="muted">Quota changes apply server-side. Suspended sessions are revoked.</p></div><button id="openCreate" class="primary">+ Invite user</button></div>
+<form id="createUser" class="create-form" hidden><label>Username<input name="username" required minlength="3" maxlength="64" autocomplete="off"></label><label>Temporary password<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><div class="form-action"><button class="primary">Create account</button><button type="button" id="cancelCreate">Cancel</button></div></form>
+<label class="search-label">Search users<input type="search" id="searchUsers" placeholder="Search by username"></label><div id="userList" class="users"></div></section>
+<section id="shared" class="panel"><div class="section-head"><div><h2>Shared provider pool</h2><p class="muted">Keys are encrypted. Regular-user shared usage is capped independently of your account. Only enable keys you are authorized to share.</p></div></div>
+<form id="sharedPolicy" class="policy-form"><label class="check"><input type="checkbox" name="shared_enabled"> Enable shared inference</label><label>Daily shared attempts for all regular users<input name="shared_total" type="number" min="0" max="100000" required></label><button class="primary">Save policy</button></form>
+<div id="providerList" class="provider-grid"></div></section>
+<section id="usage" class="panel"><div class="section-head"><div><h2>Inference usage</h2><p class="muted">Provider attempts, successes, measured tokens and average attempt time (UTC). Missing provider token counts are not estimates.</p></div></div><p id="monthUsage" class="muted"></p><div id="usageTable" class="table-wrap"></div></section>
+<section id="audit" class="panel"><div class="section-head"><h2>Recent administration activity</h2></div><div id="auditList"></div></section>
+<footer>AI Orchestrator · Private administration</footer></main></div></body></html>

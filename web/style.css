@@ -138,3 +138,8 @@ dialog::backdrop{background:#27364d32;backdrop-filter:blur(4px)}
 .brand{font-size:19px;line-height:1.08;letter-spacing:-.75px;gap:9px;margin-left:5px;margin-right:0}.brand>span{min-width:0}.brand img{flex:0 0 38px;width:38px;height:38px}.brand-sub{font-size:10px;letter-spacing:0;margin-top:4px}@media(max-width:1150px){.brand{font-size:17px;gap:7px}.brand img{flex-basis:34px;width:34px;height:34px}}
 .chat-live{margin-left:auto;font-size:9px;font-weight:650;padding:3px 5px;border-radius:6px;white-space:nowrap;background:var(--accent-soft);color:var(--accent)}
 .chat-live.queued{background:#fff1d5;color:#805a23}
+
+/* Hide hosted-only navigation in local mode. */
+#hostedAccount[hidden]{display:none!important}
+
+#hostedAdmin[hidden]{display:none!important}

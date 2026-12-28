@@ -1,23 +1,27 @@
-# Local secrets and credentials
+data/
+.venv/
+__pycache__/
+*.py[cod]
 .env
+*.sqlite*
+backups/
 .env.*
 !.env.example
+
+# Hosted deployment secrets and durable development data
+.env.production
+.env.production.local
+hosted-data/
+
+!.env.production.example
+
+# Additional secret files, local dependencies, models and editor artifacts.
 *.pem
 *.key
 credentials.json
-
-# Application state, backups, and generated user files
-data/
-backups/
 *.db
-*.sqlite*
 *.log
-
-# Local runtimes and generated files
-.venv/
 venv/
-__pycache__/
-*.py[cod]
 .pytest_cache/
 .coverage
 node_modules/

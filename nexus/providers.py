@@ -53,6 +53,16 @@ def positive(value,default,high):
     try:return max(1,min(high,int(value)))
     except (ValueError,TypeError):return default
 
+def daily_budget(value,default=60):
+    try:return max(0,min(100000,int(value)))
+    except (ValueError,TypeError):return default
+
+def combined_budget(*values):
+    return min((v for v in values if v>0),default=0)
+
+def exhausted(count,limit):
+    return limit>0 and count>=limit
+
 def utc_day():return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
 def remote_url(raw):
@@ -97,7 +107,7 @@ class Provider:
         elif not model or len(model)>200 or any(ord(c)<32 for c in model) or redact(model,env)!=model:reason="Model ID missing or invalid"
         elif name=="openrouter" and not (model.endswith(":free") or model=="openrouter/free"):reason="Only explicitly free OpenRouter model IDs are allowed"
         elif not endpoint:reason="Remote endpoint missing or invalid"
-        return cls(name,endpoint,key,model,not reason,positive(env.get(p+"DAILY_LIMIT"),30,500),reason,
+        return cls(name,endpoint,key,model,not reason,daily_budget(env.get(p+"DAILY_LIMIT"),30),reason,
                    max(128,positive(env.get(p+"MAX_OUTPUT_TOKENS"),CLOUD_TOKEN_MAX,CLOUD_TOKEN_MAX)))
 
 class Usage:
@@ -120,9 +130,9 @@ class Usage:
             c.execute("BEGIN IMMEDIATE")
             total=c.execute("SELECT COUNT(*) FROM inference_usage WHERE day=?",(today,)).fetchone()[0]
             count=c.execute("SELECT COUNT(*) FROM inference_usage WHERE day=? AND provider=?",(today,p.name)).fetchone()[0]
-            if total>=global_limit:raise ProviderError("budget","Daily cloud request budget reached.")
-            if count>=p.daily_limit:raise ProviderError("budget","Provider daily request budget reached.")
-            return c.execute("INSERT INTO inference_usage(day,created,provider,model,role,run_id,status) VALUES(?,?,?,?,?,?,'pending')",(today,now(),p.name,p.model,role,run)).lastrowid
+            if exhausted(total,global_limit):raise ProviderError("budget","Daily cloud request budget reached.")
+            if exhausted(count,p.daily_limit):raise ProviderError("budget","Provider daily request budget reached.")
+            return c.execute("INSERT INTO inference_usage(day,created,provider,model,role,run_id,status) VALUES(?,?,?,?,?,?,'pending') RETURNING id",(today,now(),p.name,p.model,role,run)).fetchone()[0]
     def finish(self,id,status,latency,usage=None,detail=""):
         usage=usage or {}
         def n(key):
@@ -131,6 +141,12 @@ class Usage:
         self.store.run("UPDATE inference_usage SET status=?,latency_ms=?,input_tokens=?,output_tokens=?,detail=? WHERE id=?",(status,int(latency*1000),n("prompt_tokens"),n("completion_tokens"),detail[:150],id))
     def counts(self):
         return {r["provider"]:r["n"] for r in self.store.rows("SELECT provider,COUNT(*) n FROM inference_usage WHERE day=? GROUP BY provider",(utc_day(),))}
+    def report_snapshot(self,limit=40):
+        rows=self.store.read_batch({
+            "counts":("SELECT provider,COUNT(*) n FROM inference_usage WHERE day=? GROUP BY provider",(utc_day(),)),
+            "recent":("SELECT day,created,provider,model,role,run_id,status,latency_ms,input_tokens,output_tokens,detail FROM inference_usage ORDER BY id DESC LIMIT ?",(limit,))
+        })
+        return {r["provider"]:r["n"] for r in rows["counts"]},rows["recent"]
     def recent_success(self,p,seconds=600):
         since=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=seconds)).isoformat(timespec="seconds")
         return self.store.one("SELECT latency_ms FROM inference_usage WHERE provider=? AND model=? AND status='success' AND created>=? ORDER BY id DESC LIMIT 1",(p.name,p.model,since))
@@ -141,7 +157,7 @@ def complete(p,messages,limit,opener,timeout=90):
     """Bounded response, no redirects/proxies, no raw provider errors or secrets in logs."""
     payload={"model":p.model,"messages":messages,"stream":False,"max_tokens":limit}
     req=urllib.request.Request(p.endpoint,data=json.dumps(payload,ensure_ascii=False).encode("utf-8"),
-          headers={"Content-Type":"application/json","Authorization":"Bearer "+p.key,"Accept":"application/json","User-Agent":"Nexus-AI"})
+          headers={"Content-Type":"application/json","Authorization":"Bearer "+p.key,"Accept":"application/json","User-Agent":"AI-Orchestrator"})
     try:
         with opener.open(req,timeout=timeout) as res:
             raw=res.read(2_000_001)

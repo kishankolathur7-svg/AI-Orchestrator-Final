@@ -60,3 +60,28 @@ vm.runInContext("state.inference.used=60;state.inference.limit=60;providerFilter
 assert.ok(vm.runInContext("providers()",ctx).includes('Daily budget exhausted'));
 assert.equal(vm.runInContext("testEligible(state.inference.providers[0],state.inference)",ctx),false);
 console.log('36 frontend view/interaction checks passed (mock DOM; no visual validation).');
+// Hosted OpenVINO: paths and device selectors must never be exposed to tenants.
+vm.runInContext(`state.hosted=true;state.settings.provider='openvino';state.settings.provider_order='openvino,groq';
+state.inference={providers:[{id:'openvino',label:'OpenVINO (server)',model:'Server OpenVINO · GPU',configured:true,status:'configured',source:'local',calls:0,limit:0}],recent:[],used:0,limit:0,consent:false};`,ctx);
+const hosted=vm.runInContext('settings()',ctx);
+assert.ok(hosted.includes('OpenVINO · server GPU / CPU / NPU'));
+assert.ok(!hosted.includes('name="model_path"'));
+assert.ok(!hosted.includes('name="device"'));
+assert.ok(vm.runInContext('testEligible(state.inference.providers[0],state.inference)',ctx));
+assert.ok(vm.runInContext('providers()',ctx).includes('AI attempts today'));
+vm.runInContext('state.settings.provider="hybrid";state.settings.provider_order="groq"',ctx);
+assert.equal(vm.runInContext('testEligible(state.inference.providers[0],state.inference)',ctx),false);
+console.log('6 hosted OpenVINO frontend checks passed (mock DOM).');
+// Hosted remote GPU: only usage/status is visible, not endpoint credentials.
+vm.runInContext(`state.hosted=true;state.settings.provider='hybrid';state.settings.provider_order='remote,groq,openvino';
+state.inference={providers:[{id:'remote',label:'Cloud GPU (server)',model:'fixture-model',configured:true,status:'configured',source:'remote',calls:2,limit:0,pool_used:3,pool_limit:100}],recent:[],used:2,limit:0,consent:true};providerFilter='all';`,ctx);
+assert.ok(vm.runInContext('settings()',ctx).includes('Cloud GPU'));
+assert.ok(!vm.runInContext('settings()',ctx).includes('name="remote_url"'));
+assert.ok(vm.runInContext('providers()',ctx).includes('Global GPU attempts (UTC)'));
+assert.ok(vm.runInContext('providers()',ctx).includes('3 / 100'));
+assert.ok(vm.runInContext('testEligible(state.inference.providers[0],state.inference)',ctx));
+vm.runInContext('state.inference.consent=false',ctx);
+assert.equal(vm.runInContext('testEligible(state.inference.providers[0],state.inference)',ctx),false);
+vm.runInContext('state.inference.consent=true;state.inference.providers[0].status="budget exhausted"',ctx);
+assert.equal(vm.runInContext('testEligible(state.inference.providers[0],state.inference)',ctx),false);
+console.log('7 hosted remote GPU frontend checks passed (mock DOM).');

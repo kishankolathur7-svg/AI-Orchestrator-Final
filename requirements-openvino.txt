@@ -1,0 +1,2 @@
+# Optional: install only on a trusted server that has a compatible OpenVINO device.
+openvino-genai

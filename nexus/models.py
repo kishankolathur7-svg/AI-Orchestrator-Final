@@ -72,6 +72,8 @@ def bounded(value,default,low,high):
     try:return max(low,min(high,int(value)))
     except (TypeError,ValueError):return default
 
+from .providers import daily_budget, combined_budget, exhausted
+
 class Gateway:
     """Bounded cloud recovery; every actual request is reserved, including retries and probes."""
     def __init__(self,store=None,env_path=None,opener=None):
@@ -113,12 +115,12 @@ class Gateway:
             p=Provider.load(name,env)
             evidence=next((r for r in recent if r["provider"]==name and r["model"]==p.model),None)
             count=counts.get(name,0);cool=max(0,math.ceil(self.cooldown_until(p)-time.monotonic()))
-            state=("disabled" if not p.enabled else "budget exhausted" if total>=limit or count>=p.daily_limit else
+            state=("disabled" if not p.enabled else "budget exhausted" if exhausted(total,limit) or exhausted(count,p.daily_limit) else
                 "cooldown" if cool else "last success" if evidence and evidence["status"]=="success" else
                 "needs attention" if evidence and evidence["status"] not in {"pending","success"} else "configured")
             reason=p.reason
-            if p.enabled and total>=limit:reason="Global daily request budget exhausted (UTC)."
-            elif p.enabled and count>=p.daily_limit:reason="Provider daily request budget exhausted (UTC)."
+            if p.enabled and exhausted(total,limit):reason="Global daily request budget exhausted (UTC)."
+            elif p.enabled and exhausted(count,p.daily_limit):reason="Provider daily request budget exhausted (UTC)."
             elif cool:reason=f"Cooling down; retry in about {cool}s."
             elif state=="needs attention":reason=evidence.get("detail") or evidence["status"]
             result.append({"id":name,"label":LABELS[name],"model":redact(p.model,env),"configured":p.enabled,
@@ -132,7 +134,7 @@ class Gateway:
         live=self.store.settings()
         if cfg.get("cloud_consent") is not True or live.get("cloud_consent") is not True or live.get("provider")!="hybrid":
             raise ProviderError("consent","Cloud consent has been revoked or is disabled.")
-        global_limit=min(positive(cfg.get("cloud_daily_limit"),60,500),positive(live.get("cloud_daily_limit"),60,500))
+        global_limit=combined_budget(daily_budget(cfg.get("cloud_daily_limit")),daily_budget(live.get("cloud_daily_limit")))
         env_at_send=self.env()
         current=Provider.load(p.name,env_at_send,cfg.get("role",""))
         if not current.enabled or current.model!=p.model or current.key!=p.key or current.endpoint!=p.endpoint:
@@ -216,8 +218,7 @@ class Gateway:
                     and not isolated and role not in {"connection_test","evaluation"} and not prior):
                     # Require room for both probe and draft. The transactional reservation remains authoritative.
                     counts=self.usage.counts()
-                    if (counts.get(p.name,0)+2<=p.daily_limit and sum(counts.values())+2<=min(
-                         positive(cfg.get("cloud_daily_limit"),60,500),positive(live_now.get("cloud_daily_limit"),60,500))):
+                    if (not exhausted(counts.get(p.name,0)+1,p.daily_limit) and not exhausted(sum(counts.values())+1,combined_budget(daily_budget(cfg.get("cloud_daily_limit")),daily_budget(live_now.get("cloud_daily_limit"))))):
                         self.attempt(p,cfg,[{"role":"user","content":"Reply only with OK."}],min(512,limit),
                                      min(20,timeout),"health_check",attempt)
                         remaining=deadline-time.monotonic()
@@ -268,9 +269,9 @@ class Gateway:
                     record(p.name,ProviderError("consent","Cloud consent revoked before retry."));break
                 if attempt>min(retries,bounded(active.get("cloud_retries"),1,0,2)):continue
                 counts=self.usage.counts()
-                if sum(counts.values())>=min(positive(cfg.get("cloud_daily_limit"),60,500),positive(active.get("cloud_daily_limit"),60,500)):
+                if exhausted(sum(counts.values()),combined_budget(daily_budget(cfg.get("cloud_daily_limit")),daily_budget(active.get("cloud_daily_limit")))):
                     record(p.name,ProviderError("budget","Daily cloud request budget reached."));break
-                if counts.get(p.name,0)>=Provider.load(p.name,self.env(),role).daily_limit:
+                if exhausted(counts.get(p.name,0),Provider.load(p.name,self.env(),role).daily_limit):
                     record(p.name,ProviderError("budget","Provider daily request budget reached."));continue
                 wait=max(0,ready-time.monotonic(),self.cooldown_until(p)-time.monotonic())
                 # Never wait through a provider's long rate-limit/billing circuit or over the total deadline.

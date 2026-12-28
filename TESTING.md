@@ -25,16 +25,3 @@ node tests/frontend_smoke.cjs
 Optional real UI test: install Playwright and authorized Chromium browser, then set PYTHONPATH=. (Windows PowerShell: $env:PYTHONPATH=".") and run python tests/browser_check.py. See browser script for CHROMIUM_PATH option. Real Docker test is explicit within Engineering Studio after preparing trusted images. Run model connection and probes with your own private configuration, after confirming costs. Never treat synthetic fixtures as actual model benchmark results.
 
 This product is not a public production service; open acceptance gates are for the same final product target.
-
-## Consolidated release validation — 26 December 2026
-
-All four update archives were applied to the full source in chronological
-order. Python 3.12.16 and Node.js 24.24.0 on Linux were used for this check.
-
-- 85 backend tests passed, including the backup connection-closure regression.
-- 36 frontend mock-DOM view/interaction checks passed.
-- JavaScript syntax and Python compilation passed.
-- Actual Windows behavior, live inference, provider quotas, hardware speed,
-  and full visual browser validation were not independently tested here.
-
-The current logs are in docs/evidence/.

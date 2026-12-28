@@ -26,7 +26,7 @@ class Store:
             if "scheduled" not in {r[1] for r in c.execute("PRAGMA table_info(meetings)")}: c.execute("ALTER TABLE meetings ADD COLUMN scheduled TEXT NOT NULL DEFAULT ''")
             for col in ("auto_start","include_notes"):
                 if col not in {r[1] for r in c.execute("PRAGMA table_info(meetings)")}:c.execute("ALTER TABLE meetings ADD COLUMN "+col+" INTEGER NOT NULL DEFAULT 0")
-            for k,v in DEFAULTS.items(): c.execute("INSERT OR IGNORE INTO settings VALUES(?,?)",(k,json.dumps(v)))
+            for k,v in DEFAULTS.items(): c.execute("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO NOTHING",(k,json.dumps(v)))
             c.execute("UPDATE settings SET value=? WHERE key='theme'",(json.dumps("light"),))
             c.execute("UPDATE jobs SET status='error',detail='Interrupted by restart; retry manually.' WHERE status IN ('queued','running')")
             c.execute("UPDATE meetings SET status='interrupted' WHERE status IN ('queued','running')")
@@ -40,6 +40,10 @@ class Store:
         finally: c.close()
     def rows(self,query,args=()):
         with self.conn() as c: return [dict(r) for r in c.execute(query,args)]
+    def read_batch(self, queries):
+        """Read independent, internal SELECT statements using one connection."""
+        with self.conn() as c:
+            return {key:[dict(r) for r in c.execute(sql,args)] for key,(sql,args) in queries.items()}
     def one(self,query,args=()):
         rows=self.rows(query,args); return rows[0] if rows else None
     def run(self,query,args=()):
@@ -47,7 +51,8 @@ class Store:
     def settings(self): return {r["key"]:json.loads(r["value"]) for r in self.rows("SELECT * FROM settings")}
     def update_settings(self,values):
         with self.conn() as c:
-            for k,v in values.items(): c.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",(k,json.dumps(v)))
+            c.executemany("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                          [(k,json.dumps(v)) for k,v in values.items()])
     def activity(self,kind,detail): self.run("INSERT INTO activity VALUES(?,?,?,?)",(uid(),kind,detail,now()))
     def add_message(self,agent,project,role,body):
         self.run("INSERT INTO messages VALUES(?,?,?,?,?,?)",(uid(),agent,project,role,body,now()))

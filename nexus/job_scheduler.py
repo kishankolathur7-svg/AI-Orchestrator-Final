@@ -3,19 +3,26 @@ import queue
 import threading
 
 class JobScheduler:
-    def __init__(self,capacity,limit):
+    def __init__(self,capacity,limit,immediate=False):
         self.maxsize=capacity
         self.limit=limit
+        self.immediate=immediate
         self.cv=threading.Condition()
         self.pending=[]
         self.running={}
         self.closed=False
     def qsize(self):
         with self.cv:return len(self.pending)
-    def full(self):return self.qsize()>=self.maxsize
+    def full(self):
+        with self.cv:
+            return len(self.pending)>=self.maxsize or (self.immediate and len(self.pending)+len(self.running)>=max(1,min(4,int(self.limit()))))
     def put_nowait(self,item):
         with self.cv:
             if self.closed or len(self.pending)>=self.maxsize:raise queue.Full
+            if self.immediate:
+                all_jobs=[*self.running.values(),*self.pending]
+                if len(all_jobs)>=max(1,min(4,int(self.limit()))):raise queue.Full
+                if all_jobs and (not item[4] or any(not j[4] or j[3]==item[3] for j in all_jobs)):raise queue.Full
             self.pending.append(item)
             self.cv.notify_all()
     def get(self):

@@ -2,11 +2,9 @@ test_backup_contains_runs (test_engineering.EngineeringTests.test_backup_contain
 test_batch_import_atomic_and_export (test_engineering.EngineeringTests.test_batch_import_atomic_and_export) ... ok
 test_bounded_verify_and_repair_preserves_tests (test_engineering.EngineeringTests.test_bounded_verify_and_repair_preserves_tests) ... ok
 test_cloud_model_tag_rejected_before_network (test_engineering.EngineeringTests.test_cloud_model_tag_rejected_before_network) ... ok
-test_cloud_recovery_settings_validation (test_engineering.EngineeringTests.test_cloud_recovery_settings_validation) ... ok
 test_docker_runner_command_boundary (test_engineering.EngineeringTests.test_docker_runner_command_boundary) ... ok
 test_empty_tests_not_passed (test_engineering.EngineeringTests.test_empty_tests_not_passed) ... ok
 test_existing_file_restored (test_engineering.EngineeringTests.test_existing_file_restored) ... ok
-test_failed_section_never_commits_partial_file (test_engineering.EngineeringTests.test_failed_section_never_commits_partial_file) ... ok
 test_git_real_checkpoint_and_bundle (test_engineering.EngineeringTests.test_git_real_checkpoint_and_bundle) ... ok
 test_github_read_requires_consent_and_is_project_scoped (test_engineering.EngineeringTests.test_github_read_requires_consent_and_is_project_scoped) ... ok
 test_invalid_plan_never_executes (test_engineering.EngineeringTests.test_invalid_plan_never_executes) ... ok
@@ -26,7 +24,6 @@ test_restart_preserves_completed_steps (test_engineering.EngineeringTests.test_r
 test_retrieval_scoped_to_project (test_engineering.EngineeringTests.test_retrieval_scoped_to_project) ... ok
 test_rollback_rejects_newer_edit (test_engineering.EngineeringTests.test_rollback_rejects_newer_edit) ... ok
 test_sandbox_missing_is_not_success (test_engineering.EngineeringTests.test_sandbox_missing_is_not_success) ... ok
-test_sectioned_recovery_assembles_original_approved_file (test_engineering.EngineeringTests.test_sectioned_recovery_assembles_original_approved_file) ... ok
 test_single_instance_data_directory (test_engineering.EngineeringTests.test_single_instance_data_directory) ... ok
 test_stale_snapshot_and_large_target_blocks (test_engineering.EngineeringTests.test_stale_snapshot_and_large_target_blocks) ... ok
 test_static_failure_repairs_once (test_engineering.EngineeringTests.test_static_failure_repairs_once) ... ok
@@ -35,48 +32,30 @@ test_test_approval_and_evidence (test_engineering.EngineeringTests.test_test_app
 test_test_evidence_bound_to_snapshot (test_engineering.EngineeringTests.test_test_evidence_bound_to_snapshot) ... ok
 test_verify_invalid_diagnosis_keeps_test_report (test_engineering.EngineeringTests.test_verify_invalid_diagnosis_keeps_test_report) ... ok
 test_voice_disabled_without_local_model (test_engineering.EngineeringTests.test_voice_disabled_without_local_model) ... ok
-test_cloud_output_limit_and_local_limit_are_independent (test_hybrid.HybridTests.test_cloud_output_limit_and_local_limit_are_independent) ... ok
 test_consent_revocation_overrides_saved_run (test_hybrid.HybridTests.test_consent_revocation_overrides_saved_run) ... ok
 test_daily_budget_persists_restart (test_hybrid.HybridTests.test_daily_budget_persists_restart) ... ok
-test_direct_connection_probe_uses_short_network_timeout_and_no_wait (test_hybrid.HybridTests.test_direct_connection_probe_uses_short_network_timeout_and_no_wait) ... ok
 test_env_uses_os_override_no_interpolation (test_hybrid.HybridTests.test_env_uses_os_override_no_interpolation) ... ok
-test_filtered_response_stops_without_fallback_or_decomposition (test_hybrid.HybridTests.test_filtered_response_stops_without_fallback_or_decomposition) ... ok
 test_global_budget_cannot_be_raced (test_hybrid.HybridTests.test_global_budget_cannot_be_raced) ... ok
 test_http_errors_are_redacted_and_counted (test_hybrid.HybridTests.test_http_errors_are_redacted_and_counted) ... ok
 test_key_never_returned (test_hybrid.HybridTests.test_key_never_returned) ... ok
 test_local_selection_no_cloud (test_hybrid.HybridTests.test_local_selection_no_cloud) ... ok
 test_model_field_cannot_contain_key (test_hybrid.HybridTests.test_model_field_cannot_contain_key) ... ok
-test_network_timeout_is_distinct_and_fallback_recovers (test_hybrid.HybridTests.test_network_timeout_is_distinct_and_fallback_recovers) ... ok
 test_openrouter_paid_model_rejected (test_hybrid.HybridTests.test_openrouter_paid_model_rejected) ... ok
-test_optional_health_probe_is_cached_and_uses_no_project_context (test_hybrid.HybridTests.test_optional_health_probe_is_cached_and_uses_no_project_context) ... ok
-test_optional_health_probe_skipped_if_one_request_remains (test_hybrid.HybridTests.test_optional_health_probe_skipped_if_one_request_remains) ... ok
 test_probe_does_not_fallback (test_hybrid.HybridTests.test_probe_does_not_fallback) ... ok
-test_provider_token_cap_is_enforced (test_hybrid.HybridTests.test_provider_token_cap_is_enforced) ... ok
 test_rate_limit_fallback_and_cooldown (test_hybrid.HybridTests.test_rate_limit_fallback_and_cooldown) ... ok
-test_rate_limit_retry_after_and_no_automatic_retry (test_hybrid.HybridTests.test_rate_limit_retry_after_and_no_automatic_retry) ... ok
 test_recovery_pending_usage_counted (test_hybrid.HybridTests.test_recovery_pending_usage_counted) ... ok
 test_remote_endpoint_validation (test_hybrid.HybridTests.test_remote_endpoint_validation) ... ok
-test_retry_does_not_bypass_budget (test_hybrid.HybridTests.test_retry_does_not_bypass_budget) ... ok
 test_role_specific_routing (test_hybrid.HybridTests.test_role_specific_routing) ... ok
 test_security_scan_locations_not_contents (test_hybrid.HybridTests.test_security_scan_locations_not_contents) ... ok
-test_transient_retry_is_bounded_and_counted (test_hybrid.HybridTests.test_transient_retry_is_bounded_and_counted) ... ok
 test_truncated_response_falls_back (test_hybrid.HybridTests.test_truncated_response_falls_back) ... ok
-test_truncation_retries_with_larger_budget (test_hybrid.HybridTests.test_truncation_retries_with_larger_budget) ... ok
 test_approval_workflow (test_nexus.NexusTest.test_approval_workflow) ... ok
 test_chat_note_scopes (test_nexus.NexusTest.test_chat_note_scopes) ... ok
-test_cloud_probes_bypass_busy_engineering_queue (test_nexus.NexusTest.test_cloud_probes_bypass_busy_engineering_queue) ... ok
-test_cloud_project_scopes_overlap_and_conflicts_wait (test_nexus.NexusTest.test_cloud_project_scopes_overlap_and_conflicts_wait) ... ok
 test_csrf (test_nexus.NexusTest.test_csrf) ... ok
-test_direct_probe_requires_consent (test_nexus.NexusTest.test_direct_probe_requires_consent) ... ok
 test_export (test_nexus.NexusTest.test_export) ... ok
-test_export_closes_temporary_sqlite_connections (test_nexus.NexusTest.test_export_closes_temporary_sqlite_connections) ... ok
-test_independent_cloud_chats_overlap_same_conversation_ordered (test_nexus.NexusTest.test_independent_cloud_chats_overlap_same_conversation_ordered) ... ok
 test_input_validation (test_nexus.NexusTest.test_input_validation) ... ok
 test_meeting_boundary (test_nexus.NexusTest.test_meeting_boundary) ... ok
-test_meeting_parallel_roles_then_coordinator (test_nexus.NexusTest.test_meeting_parallel_roles_then_coordinator) ... ok
 test_model_failure_is_visible (test_nexus.NexusTest.test_model_failure_is_visible) ... ok
 test_model_required (test_nexus.NexusTest.test_model_required) ... ok
-test_parallel_local_jobs_remain_serial (test_nexus.NexusTest.test_parallel_local_jobs_remain_serial) ... ok
 test_path_restrictions (test_nexus.NexusTest.test_path_restrictions) ... ok
 test_planned_meeting (test_nexus.NexusTest.test_planned_meeting) ... ok
 test_roles_and_defaults (test_nexus.NexusTest.test_roles_and_defaults) ... ok
@@ -85,6 +64,6 @@ test_study_memory (test_nexus.NexusTest.test_study_memory) ... ok
 test_tasks_persistence (test_nexus.NexusTest.test_tasks_persistence) ... ok
 
 ----------------------------------------------------------------------
-Ran 85 tests in 37.728s
+Ran 64 tests in 26.893s
 
 OK

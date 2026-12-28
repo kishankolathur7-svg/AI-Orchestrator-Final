@@ -353,7 +353,7 @@ class Engineering:
             files[path]=content
             if len(files)>MAX_FILES or sum(len(v.encode("utf-8")) for v in files.values())>MAX_TOTAL:
                 raise ValueError("Draft would exceed the workspace snapshot budget.")
-            c.execute("INSERT OR REPLACE INTO run_drafts VALUES(?,?,?,?,?)",(id,path,content,s["role"],now()))
+            c.execute("INSERT INTO run_drafts VALUES(?,?,?,?,?) ON CONFLICT(run,path) DO UPDATE SET content=excluded.content,role=excluded.role,updated=excluded.updated",(id,path,content,s["role"],now()))
             c.execute("UPDATE run_steps SET status=?,detail=? WHERE run=? AND step=?",("done" if check["status"]!="failed" else "failed",check["detail"],id,s["step"]))
         self.event(id,"static",path+" · "+check["status"]+" · "+check["detail"])
         return check
@@ -368,7 +368,7 @@ class Engineering:
             cfg=json.loads(r["profile"])
             live=self.db.settings()
             # Local inference remains serial; parallelism is explicitly bounded for hybrid cloud.
-            width=min(int(cfg.get("parallel_cloud") or 1),int(live.get("parallel_cloud",1)),4) if cfg.get("provider")=="hybrid" and live.get("provider")=="hybrid" else 1
+            width=min(int(cfg.get("parallel_cloud") or 1),int(live.get("parallel_cloud",1)),self.app.parallel_limit(),4) if cfg.get("provider")=="hybrid" and live.get("provider")=="hybrid" else 1
             self.event(id,"orchestration",f"Dependency-aware scheduling, max {width} concurrent draft(s).")
             while True:
                 if self.stopped(id):return "Paused"
@@ -389,7 +389,7 @@ class Engineering:
                         detail=str(e)[:1200]
                         # Provider/network/budget failures do not use the syntax-repair attempt cap.
                         # The current wave stops, so this cannot cause an unbounded automatic retry.
-                        self.db.run("UPDATE run_steps SET status='failed',detail=?,attempts=MAX(0,attempts-1) WHERE run=? AND step=?",(detail,id,step["step"]))
+                        self.db.run("UPDATE run_steps SET status='failed',detail=?,attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END WHERE run=? AND step=?",(detail,id,step["step"]))
                         self.event(id,"step_error",step["path"]+" · "+detail)
                         return False
                     except Exception:
@@ -483,7 +483,7 @@ class Engineering:
             if not s:raise ValueError("Choose a planned file.")
             if not isinstance(content,str) or not content.strip() or len(content.encode("utf-8"))>200_000:raise ValueError("Draft must be nonempty UTF-8 text under 200 KB.")
             check=static_check(path,content)
-            self.db.run("INSERT OR REPLACE INTO run_drafts VALUES(?,?,?,?,?)",(id,path,content,s["role"],now()))
+            self.db.run("INSERT INTO run_drafts VALUES(?,?,?,?,?) ON CONFLICT(run,path) DO UPDATE SET content=excluded.content,role=excluded.role,updated=excluded.updated",(id,path,content,s["role"],now()))
             self.db.run("UPDATE run_steps SET status=?,detail=?,attempts=0 WHERE run=? AND step=?",("done" if check["status"]!="failed" else "failed",check["detail"],id,s["step"]))
             self.db.run("UPDATE runs SET review='Manual edit; previous QA findings may be stale.',test_report='{}' WHERE id=?",(id,))
             affected={s["step"]}

@@ -1,0 +1,10 @@
+**
+!nexus/
+!nexus/**
+!web/
+!web/**
+!server.py
+!requirements.txt
+**/__pycache__
+**/*.pyc
+**/.env

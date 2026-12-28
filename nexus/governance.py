@@ -29,10 +29,10 @@ class Governance:
         event={"created":now(),"action":str(action)[:80],"subject":str(subject)[:120],"detail":str(detail)[:1000]}
         with self.db.conn() as c:
             c.execute("BEGIN IMMEDIATE")
-            row=c.execute("SELECT hash FROM governance_audit ORDER BY seq DESC LIMIT 1").fetchone()
+            row=c.execute("SELECT seq,hash FROM governance_audit ORDER BY seq DESC LIMIT 1").fetchone()
             prev=row["hash"] if row else "0"*64
             h=digest({**event,"previous":prev})
-            c.execute("INSERT INTO governance_audit(created,action,subject,detail,previous,hash) VALUES(?,?,?,?,?,?)",(*event.values(),prev,h))
+            c.execute("INSERT INTO governance_audit(seq,created,action,subject,detail,previous,hash) VALUES(?,?,?,?,?,?,?)",((row["seq"]+1 if row else 1),*event.values(),prev,h))
         return h
     def integrity(self):
         prev="0"*64
