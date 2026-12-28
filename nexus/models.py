@@ -273,20 +273,12 @@ class Gateway:
                     record(p.name,ProviderError("budget","Daily cloud request budget reached."));break
                 if exhausted(counts.get(p.name,0),Provider.load(p.name,self.env(),role).daily_limit):
                     record(p.name,ProviderError("budget","Provider daily request budget reached."));continue
-                # A sleep can wake before the monotonic cooldown expires (notably
-                # on Windows), and another request can extend the circuit while we
-                # wait. Recheck both clocks; never bypass a cooldown or wait beyond
-                # the original bounded recovery window.
-                retry_by=min(deadline,time.monotonic()+8.5)
-                while True:
-                    now=time.monotonic()
-                    ready_at=max(ready,self.cooldown_until(p))
-                    if now>=deadline or ready_at>retry_by or ready_at>=deadline:break
-                    if ready_at<=now:
-                        try:return send(p,limit,attempt)
-                        except ProviderError as e:handle(p,e,limit,attempt)
-                        break
-                    time.sleep(max(.005,ready_at-now))
+                wait=max(0,ready-time.monotonic(),self.cooldown_until(p)-time.monotonic())
+                # Never wait through a provider's long rate-limit/billing circuit or over the total deadline.
+                if wait>8.5 or time.monotonic()+wait>=deadline:continue
+                if wait:time.sleep(wait)
+                try:return send(p,limit,attempt)
+                except ProviderError as e:handle(p,e,limit,attempt)
             code=("truncated" if "truncated" in codes else "budget" if codes and all(x=="budget" for x in codes) else
                   "transient" if any(x in TRANSIENT|{"cooldown","deadline","rate_limit"} for x in codes) else "unavailable")
             message="No eligible model returned a response. "+("; ".join(dict.fromkeys(errors)) if errors else "Check .env opt-ins, model IDs, cloud consent and local settings.")
